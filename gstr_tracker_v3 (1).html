@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KARMA & CO. LLP — GSTR Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0d0f14;--surface:#141720;--surface2:#1c2030;--border:#252a3a;
+  --accent:#00e5a0;--warn:#ffcc00;--pending:#ff6b35;--filled:#00e5a0;
+  --text:#e8eaf0;--muted:#6b7280;
+  --filled-bg:rgba(0,229,160,0.09);--pending-bg:rgba(255,107,53,0.09);
+  --radius:6px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;min-height:100vh;}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:13px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:7px;display:grid;place-items:center;font-size:14px;font-weight:800;color:#000;}
+.logo-text{font-size:16px;font-weight:700;letter-spacing:-.5px;}
+.logo-text span{color:var(--accent);}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn{font-family:'Syne',sans-serif;font-size:12px;font-weight:600;padding:7px 13px;border-radius:var(--radius);border:none;cursor:pointer;letter-spacing:.3px;transition:all .15s;white-space:nowrap;}
+.btn-accent{background:var(--accent);color:#000;}
+.btn-accent:hover{background:#00c98a;}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+.btn-danger{background:transparent;border:1px solid #ff4444;color:#ff4444;font-size:11px;padding:4px 8px;}
+.btn-danger:hover{background:#ff4444;color:#fff;}
+select.msel{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:7px 11px;border-radius:var(--radius);cursor:pointer;outline:none;}
+
+/* MONTH TABS */
+.month-tabs{background:var(--surface);border-bottom:1px solid var(--border);padding:0 22px;display:flex;gap:0;overflow-x:auto;}
+.month-tabs::-webkit-scrollbar{height:3px;}
+.month-tabs::-webkit-scrollbar-track{background:transparent;}
+.month-tabs::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.mtab{font-family:'Syne',sans-serif;font-size:11px;font-weight:600;padding:10px 14px;border:none;background:transparent;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;letter-spacing:.3px;}
+.mtab:hover{color:var(--text);}
+.mtab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* STATS */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:14px 22px;background:var(--surface);border-bottom:1px solid var(--border);}
+.sc{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:11px 13px;}
+.sc-label{font-size:9px;font-weight:600;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+.sc-val{font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;}
+.sc-val.g{color:var(--filled);}
+.sc-val.o{color:var(--pending);}
+.sc-val.y{color:var(--warn);}
+.sc-val.w{color:var(--text);}
+.prog{height:3px;background:var(--border);border-radius:2px;margin-top:4px;}
+.prog-fill{height:100%;border-radius:2px;transition:width .3s;}
+
+/* TOOLBAR */
+.toolbar{padding:12px 22px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--border);}
+.search-wrap{flex:1;min-width:180px;position:relative;}
+.search-wrap input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:7px 12px 7px 32px;border-radius:var(--radius);outline:none;transition:border-color .15s;}
+.search-wrap input:focus{border-color:var(--accent);}
+.search-wrap input::placeholder{color:var(--muted);}
+.si{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:13px;}
+.fgrp{display:flex;gap:5px;flex-wrap:wrap;}
+.fb{font-family:'Syne',sans-serif;font-size:11px;font-weight:600;padding:5px 11px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.fb:hover{color:var(--text);border-color:var(--text);}
+.fb.fa{background:var(--surface2);color:var(--text);border-color:var(--text);}
+.fb.ff{background:var(--filled-bg);color:var(--filled);border-color:var(--filled);}
+.fb.fp{background:var(--pending-bg);color:var(--pending);border-color:var(--pending);}
+.fb.fy{background:rgba(255,204,0,.08);color:var(--warn);border-color:var(--warn);}
+.cnt{font-size:12px;color:var(--muted);margin-left:auto;font-family:'JetBrains Mono',monospace;}
+
+/* TABLE */
+.twrap{padding:0 22px 32px;overflow-x:auto;}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;}
+thead tr{background:var(--surface2);}
+th{padding:9px 11px;text-align:left;font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;}
+th:hover{color:var(--text);}
+th.sa::after{content:' ↑';color:var(--accent);}
+th.sd::after{content:' ↓';color:var(--accent);}
+td{padding:8px 11px;border-bottom:1px solid var(--border);vertical-align:middle;}
+tr:hover td{background:rgba(28,32,48,.6);}
+.mono{font-family:'JetBrains Mono',monospace;color:var(--muted);font-size:11px;}
+.cname{font-weight:600;}
+.gstin-tag{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.4px;display:block;margin-top:1px;}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;transition:all .15s;border:none;font-family:'Syne',sans-serif;}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;}
+.bf{background:var(--filled-bg);color:var(--filled);}
+.bf:hover{background:rgba(0,229,160,.2);}
+.bpe{background:var(--pending-bg);color:var(--pending);}
+.bpe:hover{background:rgba(255,107,53,.2);}
+.cell-input{background:transparent;border:none;border-bottom:1px dashed var(--border);color:var(--muted);font-family:'Syne',sans-serif;font-size:12px;width:100px;padding:2px 4px;outline:none;transition:border-color .15s;}
+.cell-input:focus{border-color:var(--accent);color:var(--text);}
+.staff-sel{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:11px;padding:4px 7px;border-radius:var(--radius);outline:none;cursor:pointer;max-width:120px;}
+.staff-sel:focus{border-color:var(--accent);}
+/* ID / PASSWORD */
+.id-cell{display:flex;align-items:center;gap:5px;}
+.id-input{background:transparent;border:none;border-bottom:1px dashed var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;width:90px;padding:2px 4px;outline:none;transition:border-color .15s;letter-spacing:.5px;}
+.id-input:focus{border-color:var(--accent);}
+.id-input::placeholder{color:var(--muted);font-family:'Syne',sans-serif;letter-spacing:0;}
+.pw-cell{display:flex;align-items:center;gap:5px;}
+.pw-input{background:transparent;border:none;border-bottom:1px dashed var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;width:90px;padding:2px 4px;outline:none;transition:border-color .15s;letter-spacing:.5px;}
+.pw-input:focus{border-color:var(--accent);}
+.pw-input::placeholder{color:var(--muted);font-family:'Syne',sans-serif;letter-spacing:0;}
+.eye-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:13px;padding:0;line-height:1;transition:color .15s;flex-shrink:0;}
+.eye-btn:hover{color:var(--accent);}
+.nores{text-align:center;padding:50px 0;color:var(--muted);}
+.empty-state{text-align:center;padding:70px 0;}
+.empty-state .big{font-size:44px;margin-bottom:10px;}
+.empty-state p{color:var(--muted);font-size:13px;margin-bottom:18px;}
+
+/* FILING DATE */
+.status-cell{display:flex;flex-direction:column;gap:4px;align-items:flex-start;}
+.date-input{
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  background:transparent;border:none;border-bottom:1px dashed var(--border);
+  color:var(--muted);padding:2px 4px;outline:none;width:94px;
+  cursor:pointer;transition:border-color .15s,color .15s;
+}
+.date-input:focus{border-color:var(--accent);color:var(--text);}
+.date-input::-webkit-calendar-picker-indicator{
+  filter:invert(0.4);cursor:pointer;width:10px;height:10px;padding:0;margin-left:2px;
+}
+.date-input.has-date{color:var(--accent);}
+.date-label{font-size:9px;color:var(--muted);letter-spacing:.4px;}
+.by-input{
+  font-family:'Syne',sans-serif;font-size:10px;
+  background:transparent;border:none;border-bottom:1px dashed var(--border);
+  color:var(--muted);padding:2px 4px;outline:none;width:94px;
+  transition:border-color .15s,color .15s;
+}
+.by-input:focus{border-color:var(--accent);color:var(--text);}
+.by-input::placeholder{color:var(--border);font-size:10px;}
+.by-input.has-by{color:var(--warn);}
+.by-input:disabled{opacity:.35;cursor:not-allowed;}
+
+/* ── ALL-MONTHS VIEW ── */
+.allmonths-wrap{padding:0 22px 32px;overflow-x:auto;}
+.allmonths-wrap table{min-width:1400px;}
+.am-th-month{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:var(--accent);padding:6px 8px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;}
+.am-pair{display:flex;gap:3px;justify-content:center;}
+.am-dot{width:22px;height:22px;border-radius:50%;border:none;font-size:9px;font-weight:700;cursor:pointer;transition:all .15s;display:grid;place-items:center;}
+.am-dot.f{background:var(--filled-bg);color:var(--filled);}
+.am-dot.f:hover{background:rgba(0,229,160,.22);}
+.am-dot.p{background:var(--pending-bg);color:var(--pending);}
+.am-dot.p:hover{background:rgba(255,107,53,.22);}
+.am-label{font-size:8px;color:var(--muted);text-align:center;margin-top:2px;}
+
+/* OVERLAY / MODALS */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:26px;width:520px;max-width:96vw;max-height:92vh;overflow-y:auto;}
+.modal h2{font-size:15px;font-weight:700;margin-bottom:18px;color:var(--accent);}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.frow.full{grid-template-columns:1fr;}
+.frow.three{grid-template-columns:1fr 1fr 1fr;}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg label{font-size:10px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);}
+.fg input,.fg select{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:8px 11px;border-radius:var(--radius);outline:none;transition:border-color .15s;}
+.fg input:focus,.fg select:focus{border-color:var(--accent);}
+.fg input::placeholder{color:var(--muted);}
+.err{color:var(--pending);font-size:11px;margin-top:3px;display:none;}
+.modal-actions{display:flex;gap:8px;margin-top:18px;justify-content:flex-end;}
+.divider{border:none;border-top:1px solid var(--border);margin:14px 0;}
+
+/* Month grid in modal */
+.month-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px;}
+.mg-cell{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 10px;}
+.mg-cell .mg-name{font-size:10px;font-weight:700;color:var(--muted);margin-bottom:6px;letter-spacing:.5px;}
+.mg-cell .mg-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+.mg-cell .mg-row:last-child{margin-bottom:0;}
+.mg-cell .mg-tag{font-size:9px;color:var(--muted);}
+.mg-toggle{display:flex;gap:4px;}
+.mg-btn{font-family:'Syne',sans-serif;font-size:9px;font-weight:700;padding:3px 7px;border-radius:10px;border:none;cursor:pointer;transition:all .1s;}
+.mg-btn.sel-f{background:var(--filled-bg);color:var(--filled);}
+.mg-btn.sel-p{background:var(--pending-bg);color:var(--pending);}
+.mg-btn.unsel{background:var(--border);color:var(--muted);}
+.mg-bulk{display:flex;gap:6px;margin-bottom:10px;align-items:center;flex-wrap:wrap;}
+.mg-bulk span{font-size:11px;color:var(--muted);}
+
+/* STAFF MODAL */
+.staff-modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px;width:360px;max-width:95vw;}
+.staff-modal h2{font-size:15px;font-weight:700;margin-bottom:14px;color:var(--accent);}
+.staff-list-box{display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto;margin-bottom:12px;}
+.staff-item{display:flex;align-items:center;justify-content:space-between;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:7px 11px;font-size:13px;}
+.staff-item button{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;}
+.staff-item button:hover{color:var(--pending);}
+.staff-add-row{display:flex;gap:7px;}
+.staff-add-row input{flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:7px 11px;border-radius:var(--radius);outline:none;}
+.staff-add-row input:focus{border-color:var(--accent);}
+.staff-add-row input::placeholder{color:var(--muted);}
+
+.btn-save{background:var(--surface2);border:1px solid var(--accent);color:var(--accent);transition:all .2s;}
+.btn-save:hover{background:var(--accent);color:#000;}
+.btn-save.saved{background:rgba(0,229,160,.15);border-color:var(--accent);color:var(--accent);}
+
+/* IMPORT MODAL */
+.import-modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:26px;width:640px;max-width:96vw;max-height:92vh;overflow-y:auto;}
+.import-modal h2{font-size:15px;font-weight:700;margin-bottom:6px;color:var(--accent);}
+.import-modal .sub{font-size:12px;color:var(--muted);margin-bottom:18px;}
+.drop-zone{border:2px dashed var(--border);border-radius:8px;padding:32px;text-align:center;cursor:pointer;transition:all .2s;margin-bottom:16px;}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--accent);background:rgba(0,229,160,.04);}
+.drop-zone .dz-icon{font-size:32px;margin-bottom:8px;}
+.drop-zone p{font-size:13px;color:var(--muted);}
+.drop-zone p strong{color:var(--accent);cursor:pointer;}
+#xlsFileInput{display:none;}
+.map-section{margin-top:4px;}
+.map-section h3{font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;}
+.map-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.map-row{display:flex;flex-direction:column;gap:4px;}
+.map-row label{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);}
+.map-row select{background:var(--surface2);border:1px solid var(--border);color:var(--text);font-family:'Syne',sans-serif;font-size:12px;padding:7px 10px;border-radius:var(--radius);outline:none;}
+.map-row select:focus{border-color:var(--accent);}
+.preview-box{background:var(--surface2);border:1px solid var(--border);border-radius:6px;overflow:auto;max-height:160px;margin-bottom:14px;}
+.preview-box table{width:100%;border-collapse:collapse;font-size:11px;}
+.preview-box th{padding:6px 10px;background:var(--bg);color:var(--muted);text-align:left;font-weight:600;letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap;}
+.preview-box td{padding:5px 10px;border-bottom:1px solid var(--border);color:var(--text);white-space:nowrap;}
+.import-info{font-size:12px;color:var(--muted);margin-bottom:12px;}
+.import-info strong{color:var(--accent);}
+.import-opts{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:12px;color:var(--muted);}
+.import-opts label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+.dl-template{font-size:11px;color:var(--accent);text-decoration:none;cursor:pointer;border:none;background:none;font-family:'Syne',sans-serif;font-weight:600;padding:0;}
+.dl-template:hover{text-decoration:underline;}
+.view-toggle{display:flex;gap:4px;}
+.vbtn{font-family:'Syne',sans-serif;font-size:11px;font-weight:600;padding:5px 11px;border-radius:var(--radius);border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;}
+.vbtn.active{background:var(--accent);color:#000;border-color:var(--accent);}
+
+/* ── LAYOUT (main + sidebar) ── */
+.page-body{display:flex;align-items:stretch;}
+.main-area{flex:1;min-width:0;transition:margin-right .28s cubic-bezier(.4,0,.2,1);}
+.main-area.sb-open{margin-right:290px;}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  width:290px;background:var(--surface);border-left:1px solid var(--border);
+  position:fixed;right:0;top:0;bottom:0;z-index:150;
+  display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;
+}
+.sidebar.open{transform:translateX(0);}
+.sb-head{
+  padding:14px 16px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface);flex-shrink:0;
+  /* push below sticky header */
+  margin-top:0;
+}
+.sb-title{font-size:13px;font-weight:700;letter-spacing:-.3px;}
+.sb-title span{color:var(--accent);}
+.sb-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:0;line-height:1;}
+.sb-close:hover{color:var(--text);}
+.sb-tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
+.sb-tab{flex:1;font-family:'Syne',sans-serif;font-size:11px;font-weight:600;padding:9px 0;border:none;background:transparent;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;letter-spacing:.3px;transition:all .15s;}
+.sb-tab:hover{color:var(--text);}
+.sb-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--surface2);}
+.sb-body{flex:1;overflow-y:auto;padding:14px 14px 20px;}
+.sb-body::-webkit-scrollbar{width:4px;}
+.sb-body::-webkit-scrollbar-track{background:transparent;}
+.sb-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+
+/* section label */
+.sb-section-label{font-size:9px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;margin-top:4px;}
+
+/* staff card */
+.sb-staff-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:11px 12px;margin-bottom:8px;}
+.sb-staff-name{font-size:12px;font-weight:700;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;}
+.sb-staff-name .total{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);font-weight:400;}
+.sb-bar-row{margin-bottom:6px;}
+.sb-bar-label{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;}
+.sb-bar-label span{font-size:10px;color:var(--muted);}
+.sb-bar-label .nums{font-family:'JetBrains Mono',monospace;font-size:10px;}
+.sb-bar-label .nums .f{color:var(--filled);}
+.sb-bar-label .nums .p{color:var(--pending);}
+.sb-bar-track{height:5px;background:var(--border);border-radius:3px;overflow:hidden;}
+.sb-bar-fill{height:100%;border-radius:3px;transition:width .4s;}
+.sb-bar-fill.gf{background:var(--filled);}
+.sb-bar-fill.gp{background:var(--pending);}
+
+/* month rows */
+.sb-month-row{display:grid;grid-template-columns:58px 1fr 1fr;gap:6px;align-items:center;padding:7px 10px;border-radius:6px;margin-bottom:4px;background:var(--surface2);border:1px solid var(--border);cursor:pointer;transition:border-color .15s;}
+.sb-month-row:hover{border-color:var(--accent);}
+.sb-month-row.cur{border-color:var(--accent);background:rgba(0,229,160,.05);}
+.sb-month-name{font-size:11px;font-weight:700;color:var(--text);}
+.sb-m-col{display:flex;flex-direction:column;gap:3px;}
+.sb-m-tag{font-size:8px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin-bottom:1px;}
+.sb-m-nums{display:flex;gap:5px;align-items:center;}
+.sb-m-num{font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;}
+.sb-m-num.f{color:var(--filled);}
+.sb-m-num.p{color:var(--pending);}
+.sb-m-sep{color:var(--border);font-size:10px;}
+.sb-m-bar{height:3px;background:var(--border);border-radius:2px;margin-top:2px;}
+.sb-m-bar-fill{height:100%;border-radius:2px;background:var(--filled);}
+
+/* empty sidebar */
+.sb-empty{text-align:center;padding:40px 10px;color:var(--muted);font-size:12px;}
+.sb-empty .ico{font-size:28px;margin-bottom:8px;}
+
+/* header report btn */
+.btn-report{background:var(--surface2);border:1px solid var(--border);color:var(--text);}
+.btn-report:hover,.btn-report.active{border-color:var(--accent);color:var(--accent);}
+
+@media print{
+  .header,.month-tabs,.toolbar,.btn,.fb,.overlay,.modal,.sidebar{display:none!important;}
+  .main-area{margin-right:0!important;}
+  body{background:#fff;color:#000;}
+  .bf{color:green;background:#e6ffe6;}
+  .bpe{color:red;background:#fff0ee;}
+  td,th{border-color:#ccc!important;color:#000!important;}
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">K</div>
+    <div class="logo-text">KARMA <span>&</span> CO. LLP</div>
+  </div>
+  <div class="hdr-right">
+    <button class="btn btn-report" id="reportBtn" onclick="toggleSidebar()">📊 Report</button>
+    <button class="btn btn-save" id="saveBtn" onclick="manualSave()">💾 Save</button>
+    <div class="view-toggle">
+      <button class="vbtn active" id="vbtn-month" onclick="setView('month')">Monthly View</button>
+      <button class="vbtn" id="vbtn-all" onclick="setView('all')">All 12 Months</button>
+    </div>
+    <button class="btn btn-outline" onclick="openImportModal()">📥 Import XLS</button>
+    <button class="btn btn-outline" onclick="openStaffModal()">👤 Staff</button>
+    <button class="btn btn-outline" onclick="window.print()">🖨 Print</button>
+    <button class="btn btn-outline" onclick="exportCSV()">⬇ CSV</button>
+    <button class="btn btn-accent" onclick="openAddModal()">＋ Add Client</button>
+  </div>
+</div>
+
+<!-- MONTH TABS (outside layout so it spans full width) -->
+<div class="month-tabs" id="monthTabs"></div>
+
+<!-- STATS (outside layout so it spans full width) -->
+<div class="stats">
+  <div class="sc"><div class="sc-label">Total Clients</div><div class="sc-val w" id="s-total">0</div></div>
+  <div class="sc">
+    <div class="sc-label">GSTR-1 Filed</div>
+    <div class="sc-val g" id="s-g1f">0</div>
+    <div class="prog"><div class="prog-fill" id="p-g1f" style="width:0%;background:var(--filled)"></div></div>
+  </div>
+  <div class="sc">
+    <div class="sc-label">GSTR-1 Pending</div>
+    <div class="sc-val o" id="s-g1p">0</div>
+    <div class="prog"><div class="prog-fill" id="p-g1p" style="width:0%;background:var(--pending)"></div></div>
+  </div>
+  <div class="sc">
+    <div class="sc-label">GSTR-3B Filed</div>
+    <div class="sc-val g" id="s-g3f">0</div>
+    <div class="prog"><div class="prog-fill" id="p-g3f" style="width:0%;background:var(--filled)"></div></div>
+  </div>
+  <div class="sc">
+    <div class="sc-label">GSTR-3B Pending</div>
+    <div class="sc-val o" id="s-g3p">0</div>
+    <div class="prog"><div class="prog-fill" id="p-g3p" style="width:0%;background:var(--pending)"></div></div>
+  </div>
+  <div class="sc"><div class="sc-label">Both Pending</div><div class="sc-val y" id="s-both">0</div></div>
+</div>
+
+<!-- PAGE BODY: main area + sidebar -->
+<div class="page-body">
+<div class="main-area" id="mainArea">
+
+<!-- TOOLBAR (monthly view) -->
+<div class="toolbar" id="monthToolbar">
+  <div class="search-wrap">
+    <span class="si">🔍</span>
+    <input type="text" id="searchInp" placeholder="Search name, GSTIN or staff…" oninput="render()">
+  </div>
+  <div class="fgrp">
+    <button class="fb fa" onclick="setFilter('all',this)">All</button>
+    <button class="fb" onclick="setFilter('filled',this)">✅ Both Filed</button>
+    <button class="fb" onclick="setFilter('pending',this)">🔴 Both Pending</button>
+    <button class="fb" onclick="setFilter('partial',this)">🟡 Partial</button>
+    <button class="fb" onclick="setFilter('g1p',this)">GSTR-1 Pending</button>
+    <button class="fb" onclick="setFilter('g1f',this)">GSTR-1 Filled</button>
+    <button class="fb" onclick="setFilter('g3p',this)">GSTR-3B Pending</button>
+    <button class="fb" onclick="setFilter('g3f',this)">GSTR-3B Filled</button>
+  </div>
+  <span class="cnt" id="cntInfo">0 / 0</span>
+</div>
+
+<!-- MONTHLY TABLE -->
+<div class="twrap" id="monthView">
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortBy('sr')">#</th>
+        <th onclick="sortBy('name')">Client Name</th>
+        <th onclick="sortBy('type')">Type</th>
+        <th onclick="sortBy('login_id')">GST Login ID</th>
+        <th>Password</th>
+        <th onclick="sortBy('staff')">Staff Allotted</th>
+        <th onclick="sortBy('g1')">GSTR-1</th>
+        <th onclick="sortBy('g3')">GSTR-3B</th>
+        <th>Remarks</th>
+        <th style="width:36px"></th>
+      </tr>
+    </thead>
+    <tbody id="tBody"></tbody>
+  </table>
+  <div class="nores" id="noRes" style="display:none">No clients found.</div>
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="big">📋</div>
+    <p>No clients yet. Add your first client to get started.</p>
+    <button class="btn btn-accent" onclick="openAddModal()">＋ Add First Client</button>
+  </div>
+</div>
+
+<!-- ALL-MONTHS VIEW -->
+<div class="allmonths-wrap" id="allView" style="display:none">
+  <table id="amTable">
+    <thead id="amHead"></thead>
+    <tbody id="amBody"></tbody>
+  </table>
+  <div class="empty-state" id="emptyState2" style="display:none">
+    <div class="big">📋</div>
+    <p>No clients yet.</p>
+    <button class="btn btn-accent" onclick="openAddModal()">＋ Add Client</button>
+  </div>
+</div>
+
+</div><!-- /main-area -->
+
+<!-- ── SIDEBAR ── -->
+<div class="sidebar" id="sidebar">
+  <div class="sb-head">
+    <div class="sb-title">📊 <span>Reports</span></div>
+    <button class="sb-close" onclick="toggleSidebar()">✕</button>
+  </div>
+  <div class="sb-tabs">
+    <button class="sb-tab active" id="sbt-staff" onclick="setSbTab('staff')">👤 Staff-wise</button>
+    <button class="sb-tab" id="sbt-month" onclick="setSbTab('month')">📅 Month-wise</button>
+  </div>
+  <div class="sb-body" id="sbBody"></div>
+</div>
+
+</div><!-- /page-body -->
+
+<!-- Staff datalist for filled-by autocomplete -->
+<datalist id="staff-dl"></datalist>
+
+<!-- ADD CLIENT MODAL -->
+<div class="overlay" id="addOverlay" onclick="overlayClick(event,'addOverlay')">
+  <div class="modal">
+    <h2>＋ Add New Client</h2>
+    <div class="frow">
+      <div class="fg">
+        <label>Client Name *</label>
+        <input type="text" id="f-name" placeholder="e.g. Rajesh Traders">
+        <span class="err" id="e-name">Name is required</span>
+      </div>
+      <div class="fg">
+        <label>GSTIN</label>
+        <input type="text" id="f-gstin" placeholder="24AAAAA0000A1Z5" maxlength="15" style="text-transform:uppercase">
+      </div>
+    </div>
+    <div class="frow">
+      <div class="fg">
+        <label>Business Type</label>
+        <select id="f-type">
+          <option value="">— Select —</option>
+          <option>Proprietorship</option><option>Partnership</option>
+          <option>Pvt Ltd</option><option>LLP</option>
+          <option>HUF</option><option>Trust</option>
+          <option>Public Ltd</option><option>OPC</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Staff Allotted</label>
+        <select id="f-staff"><option value="">— Unassigned —</option></select>
+      </div>
+    </div>
+    <div class="frow">
+      <div class="fg">
+        <label>GST Login ID</label>
+        <input type="text" id="f-loginid" placeholder="e.g. username / mobile no.">
+      </div>
+      <div class="fg">
+        <label>GST Password</label>
+        <div style="position:relative">
+          <input type="password" id="f-password" placeholder="Enter password" style="width:100%;padding-right:36px">
+          <button type="button" onclick="toggleModalPw()" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;" id="modal-eye">👁</button>
+        </div>
+      </div>
+    </div>
+    <hr class="divider">
+    <div style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;margin-bottom:8px;">
+      Filing Status — All 12 Months
+    </div>
+    <div class="mg-bulk">
+      <span>Set all months:</span>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px" onclick="setBulkAll('Filled')">✓ All Filled</button>
+      <button class="btn btn-outline" style="font-size:11px;padding:4px 10px" onclick="setBulkAll('Pending')">○ All Pending</button>
+    </div>
+    <div class="month-grid" id="monthGrid"></div>
+    <div class="frow full" style="margin-top:12px">
+      <div class="fg">
+        <label>Remarks</label>
+        <input type="text" id="f-remarks" placeholder="Optional note…">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addOverlay')">Cancel</button>
+      <button class="btn btn-accent" onclick="addClient()">Add Client</button>
+    </div>
+  </div>
+</div>
+
+<!-- STAFF MODAL -->
+<div class="overlay" id="staffOverlay" onclick="overlayClick(event,'staffOverlay')">
+  <div class="staff-modal">
+    <h2>👤 Manage Staff</h2>
+    <div class="staff-list-box" id="staffListBox"></div>
+    <div class="staff-add-row">
+      <input type="text" id="newStaffName" placeholder="Enter staff name…" onkeydown="if(event.key==='Enter')addStaff()">
+      <button class="btn btn-accent" onclick="addStaff()">Add</button>
+    </div>
+    <div style="margin-top:14px;text-align:right">
+      <button class="btn btn-outline" onclick="closeModal('staffOverlay')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT XLS MODAL -->
+<div class="overlay" id="importOverlay" onclick="overlayClick(event,'importOverlay')">
+  <div class="import-modal">
+    <h2>📥 Import Clients from Excel / CSV</h2>
+    <p class="sub">Upload an .xlsx, .xls or .csv file. Map your columns, preview and import.</p>
+
+    <!-- drop zone -->
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('xlsFileInput').click()"
+      ondragover="event.preventDefault();this.classList.add('drag')"
+      ondragleave="this.classList.remove('drag')"
+      ondrop="handleDrop(event)">
+      <div class="dz-icon">📂</div>
+      <p>Drag & drop your file here, or <strong>click to browse</strong></p>
+      <p style="font-size:11px;margin-top:4px">Supports .xlsx · .xls · .csv</p>
+    </div>
+    <input type="file" id="xlsFileInput" accept=".xlsx,.xls,.csv" onchange="handleFileInput(event)">
+
+    <!-- after file loaded -->
+    <div id="importMapped" style="display:none">
+      <div class="import-info" id="importInfo"></div>
+
+      <!-- column mapping -->
+      <div class="map-section">
+        <h3>Map Your Columns</h3>
+        <div class="map-grid">
+          <div class="map-row"><label>Client Name *</label><select id="mp-name"><option value="">— skip —</option></select></div>
+          <div class="map-row"><label>GSTIN</label><select id="mp-gstin"><option value="">— skip —</option></select></div>
+          <div class="map-row"><label>Business Type</label><select id="mp-type"><option value="">— skip —</option></select></div>
+          <div class="map-row"><label>Staff Allotted</label><select id="mp-staff"><option value="">— skip —</option></select></div>
+          <div class="map-row"><label>GST Login ID</label><select id="mp-loginid"><option value="">— skip —</option></select></div>
+          <div class="map-row"><label>Password</label><select id="mp-password"><option value="">— skip —</option></select></div>
+        </div>
+      </div>
+
+      <!-- preview -->
+      <div class="map-section">
+        <h3>Preview (first 5 rows)</h3>
+        <div class="preview-box" id="importPreview"></div>
+      </div>
+
+      <!-- options -->
+      <div class="import-opts">
+        <label><input type="radio" name="imp-mode" value="append" checked> Append to existing clients</label>
+        <label><input type="radio" name="imp-mode" value="replace"> Replace all clients</label>
+      </div>
+
+      <div class="modal-actions">
+        <button class="dl-template" onclick="downloadTemplate()">⬇ Download Template</button>
+        <button class="btn btn-outline" onclick="resetImport()">← Change File</button>
+        <button class="btn btn-accent" id="doImportBtn" onclick="doImport()">Import Clients</button>
+      </div>
+    </div>
+
+    <!-- no file yet: show template download -->
+    <div id="importNoFile" style="text-align:center;margin-top:4px">
+      <button class="dl-template" onclick="downloadTemplate()">⬇ Download blank template (.xlsx)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS = ['Apr 2026','May 2026','Jun 2026','Jul 2026','Aug 2026','Sep 2026','Oct 2026','Nov 2026','Dec 2026','Jan 2027','Feb 2027','Mar 2027'];
+const MSHORT = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+
+let clients = [];
+let staffList = [];
+let curMonth = 'Apr 2026';
+let curView = 'month';
+let filter = 'all';
+let sortCol = 'sr';
+let sortDir = 1;
+let nextId = 1;
+
+// ── STORAGE ──
+function save(){
+  try{
+    localStorage.setItem('gstr2_clients',JSON.stringify(clients));
+    localStorage.setItem('gstr2_staff',JSON.stringify(staffList));
+    localStorage.setItem('gstr2_nextid',String(nextId));
+    localStorage.setItem('gstr2_month',curMonth);
+  }catch(e){}
+}
+function load(){
+  try{
+    const c=localStorage.getItem('gstr2_clients');
+    const s=localStorage.getItem('gstr2_staff');
+    const n=localStorage.getItem('gstr2_nextid');
+    const m=localStorage.getItem('gstr2_month');
+    if(c) clients=JSON.parse(c);
+    if(s) staffList=JSON.parse(s);
+    if(n) nextId=parseInt(n);
+    if(m) curMonth=m;
+  }catch(e){}
+}
+
+// ── MONTH TABS ──
+function buildTabs(){
+  const el=document.getElementById('monthTabs');
+  el.innerHTML=MONTHS.map(m=>`<button class="mtab${m===curMonth?' active':''}" onclick="selectMonth('${m}')">${m}</button>`).join('');
+}
+function selectMonth(m){
+  curMonth=m;
+  save();
+  buildTabs();
+  render();
+  if(curView==='all') renderAllMonths();
+}
+
+// ── VIEWS ──
+function setView(v){
+  curView=v;
+  document.getElementById('vbtn-month').classList.toggle('active',v==='month');
+  document.getElementById('vbtn-all').classList.toggle('active',v==='all');
+  document.getElementById('monthToolbar').style.display=v==='month'?'flex':'none';
+  document.getElementById('monthView').style.display=v==='month'?'block':'none';
+  document.getElementById('allView').style.display=v==='all'?'block':'none';
+  if(v==='month') render(); else renderAllMonths();
+}
+
+// ── NEW CLIENT MONTH DATA ──
+function defaultMonthData(){
+  const md={};
+  MONTHS.forEach(m=>{ md[m]={g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''}; });
+  return md;
+}
+
+// ── FILTER ──
+function getFiltered(){
+  const q=document.getElementById('searchInp').value.trim().toLowerCase();
+  return clients.filter(c=>{
+    const mq=!q||c.name.toLowerCase().includes(q)||(c.gstin||'').toLowerCase().includes(q)||(c.staff||'').toLowerCase().includes(q);
+    const md=c.months[curMonth]||{g1:'Pending',g3:'Pending'};
+    let mf=true;
+    if(filter==='filled') mf=md.g1==='Filled'&&md.g3==='Filled';
+    else if(filter==='pending') mf=md.g1==='Pending'&&md.g3==='Pending';
+    else if(filter==='partial') mf=md.g1!==md.g3;
+    else if(filter==='g1p') mf=md.g1==='Pending';
+    else if(filter==='g1f') mf=md.g1==='Filled';
+    else if(filter==='g3p') mf=md.g3==='Pending';
+    else if(filter==='g3f') mf=md.g3==='Filled';
+    return mq&&mf;
+  }).sort((a,b)=>{
+    if(sortCol==='sr') return (a.sr-b.sr)*sortDir;
+    if(sortCol==='g1'||sortCol==='g3'){
+      const am=a.months[curMonth]||{}, bm=b.months[curMonth]||{};
+      return String(am[sortCol]||'').localeCompare(String(bm[sortCol]||''))*sortDir;
+    }
+    return String(a[sortCol]||'').localeCompare(String(b[sortCol]||''))*sortDir;
+  });
+}
+
+// ── RENDER MONTHLY ──
+function render(){
+  const rows=getFiltered();
+  const n=clients.length;
+  const tbody=document.getElementById('tBody');
+  document.getElementById('emptyState').style.display=n===0?'block':'none';
+  document.getElementById('noRes').style.display=(n>0&&rows.length===0)?'block':'none';
+  if(n===0){tbody.innerHTML='';updateStats();document.getElementById('cntInfo').textContent='0 / 0';return;}
+  tbody.innerHTML=rows.map((c,i)=>{
+    const md=c.months[curMonth]||{g1:'Pending',g3:'Pending'};
+    return `<tr>
+      <td class="mono">${String(i+1).padStart(3,'0')}</td>
+      <td>
+        <span class="cname">${esc(c.name)}</span>
+        ${c.gstin?`<span class="gstin-tag">${esc(c.gstin.toUpperCase())}</span>`:''}
+      </td>
+      <td style="color:var(--muted);font-size:11px">${esc(c.type||'—')}</td>
+      <td>
+        <div class="id-cell">
+          <input class="id-input" type="text" placeholder="Login ID"
+            value="${esc(c.login_id||'')}"
+            onchange="setField(${c.id},'login_id',this.value)"
+            title="${esc(c.login_id||'')}">
+        </div>
+      </td>
+      <td>
+        <div class="pw-cell">
+          <input class="pw-input" type="password" placeholder="Password"
+            value="${esc(c.password||'')}"
+            onchange="setField(${c.id},'password',this.value)"
+            id="pw-${c.id}">
+          <button class="eye-btn" onclick="togglePw(${c.id})" title="Show/Hide">👁</button>
+        </div>
+      </td>
+      <td>
+        <select class="staff-sel" onchange="setField(${c.id},'staff',this.value)">
+          <option value="">Unassigned</option>
+          ${staffList.map(s=>`<option value="${esc(s)}"${c.staff===s?' selected':''}>${esc(s)}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <div class="status-cell">
+          <button class="badge ${md.g1==='Filled'?'bf':'bpe'}" onclick="toggleMonth(${c.id},'g1')">${md.g1==='Filled'?'✓':'○'} ${md.g1}</button>
+          <input type="date" class="date-input${md.g1_date?' has-date':''}"
+            value="${md.g1_date||''}"
+            ${md.g1==='Pending'?'disabled':'title="Date of Filing"'}
+            onchange="setMonthDate(${c.id},'g1_date',this.value)">
+          <input list="staff-dl" class="by-input${md.g1_by?' has-by':''}"
+            placeholder="👤 Filled by…"
+            value="${esc(md.g1_by||'')}"
+            ${md.g1==='Pending'?'disabled':''}
+            onchange="setMonthBy(${c.id},'g1_by',this.value)">
+        </div>
+      </td>
+      <td>
+        <div class="status-cell">
+          <button class="badge ${md.g3==='Filled'?'bf':'bpe'}" onclick="toggleMonth(${c.id},'g3')">${md.g3==='Filled'?'✓':'○'} ${md.g3}</button>
+          <input type="date" class="date-input${md.g3_date?' has-date':''}"
+            value="${md.g3_date||''}"
+            ${md.g3==='Pending'?'disabled':'title="Date of Filing"'}
+            onchange="setMonthDate(${c.id},'g3_date',this.value)">
+          <input list="staff-dl" class="by-input${md.g3_by?' has-by':''}"
+            placeholder="👤 Filled by…"
+            value="${esc(md.g3_by||'')}"
+            ${md.g3==='Pending'?'disabled':''}
+            onchange="setMonthBy(${c.id},'g3_by',this.value)">
+        </div>
+      </td>
+      <td><input class="cell-input" type="text" placeholder="Note…" value="${esc(c.remarks||'')}" onchange="setField(${c.id},'remarks',this.value)"></td>
+      <td><button class="btn btn-danger" onclick="deleteClient(${c.id})">✕</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('cntInfo').textContent=`${rows.length} / ${n}`;
+  updateStaffDl();
+  updateStats();
+}
+
+// ── RENDER ALL MONTHS ──
+function renderAllMonths(){
+  const n=clients.length;
+  document.getElementById('emptyState2').style.display=n===0?'block':'none';
+  if(n===0){document.getElementById('amHead').innerHTML='';document.getElementById('amBody').innerHTML='';updateStats();return;}
+  // Head
+  let h=`<tr><th style="min-width:160px" onclick="sortBy('name')">Client Name</th><th onclick="sortBy('staff')">Staff</th>`;
+  MONTHS.forEach(m=>`<th colspan="2" class="am-th-month">${m}</th>`).forEach(x=>h+=x);
+  h+=`<th></th></tr>`;
+  // Sub-head
+  h+=`<tr><th></th><th></th>`;
+  MONTHS.forEach(()=>{ h+=`<th style="font-size:9px;color:var(--muted);padding:3px 5px;text-align:center">G1</th><th style="font-size:9px;color:var(--muted);padding:3px 5px;text-align:center">3B</th>`; });
+  h+=`<th></th></tr>`;
+  document.getElementById('amHead').innerHTML=h;
+
+  const sorted=[...clients].sort((a,b)=>{
+    if(sortCol==='sr') return (a.sr-b.sr)*sortDir;
+    return String(a[sortCol]||'').localeCompare(String(b[sortCol]||''))*sortDir;
+  });
+
+  document.getElementById('amBody').innerHTML=sorted.map((c,i)=>{
+    let row=`<tr>
+      <td>
+        <span class="cname" style="font-size:12px">${esc(c.name)}</span>
+        ${c.gstin?`<span class="gstin-tag">${esc(c.gstin.toUpperCase())}</span>`:''}
+      </td>
+      <td style="font-size:11px;color:var(--muted)">${esc(c.staff||'—')}</td>`;
+    MONTHS.forEach(m=>{
+      const md=c.months[m]||{g1:'Pending',g3:'Pending',g1_date:'',g3_date:''};
+      const g1tip=md.g1==='Filled'&&md.g1_date?`Filed: ${md.g1_date}`:`${m} GSTR-1: ${md.g1}`;
+      const g3tip=md.g3==='Filled'&&md.g3_date?`Filed: ${md.g3_date}`:`${m} GSTR-3B: ${md.g3}`;
+      row+=`<td style="padding:5px"><button class="am-dot ${md.g1==='Filled'?'f':'p'}" onclick="toggleMonthAM(${c.id},'g1','${m}')" title="${g1tip}">${md.g1==='Filled'?'✓':'○'}</button></td>`;
+      row+=`<td style="padding:5px"><button class="am-dot ${md.g3==='Filled'?'f':'p'}" onclick="toggleMonthAM(${c.id},'g3','${m}')" title="${g3tip}">${md.g3==='Filled'?'✓':'○'}</button></td>`;
+    });
+    row+=`<td><button class="btn btn-danger" onclick="deleteClient(${c.id})">✕</button></td></tr>`;
+    return row;
+  }).join('');
+  updateStats();
+}
+
+// ── STATS (based on curMonth) ──
+function updateStats(){
+  const n=clients.length;
+  const g1f=clients.filter(c=>(c.months[curMonth]||{}).g1==='Filled').length;
+  const g3f=clients.filter(c=>(c.months[curMonth]||{}).g3==='Filled').length;
+  const g1p=n-g1f, g3p=n-g3f;
+  const both=clients.filter(c=>{const m=c.months[curMonth]||{};return m.g1==='Pending'&&m.g3==='Pending';}).length;
+  S('s-total',n);S('s-g1f',g1f);S('s-g1p',g1p);S('s-g3f',g3f);S('s-g3p',g3p);S('s-both',both);
+  PW('p-g1f',n?g1f/n*100:0);PW('p-g1p',n?g1p/n*100:0);PW('p-g3f',n?g3f/n*100:0);PW('p-g3p',n?g3p/n*100:0);
+  renderSidebar();
+}
+function S(id,v){document.getElementById(id).textContent=v;}
+function PW(id,w){document.getElementById(id).style.width=w+'%';}
+
+// ── ACTIONS ──
+function todayStr(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function toggleMonth(id,field){
+  const c=clients.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.months[curMonth]) c.months[curMonth]={g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''};
+  const m=c.months[curMonth];
+  m[field]=m[field]==='Filled'?'Pending':'Filled';
+  if(m[field]==='Filled'){
+    // auto-set today's date
+    m[field+'_date']=todayStr();
+  } else {
+    // clear date and filled-by on revert to Pending
+    m[field+'_date']='';
+    m[field+'_by']='';
+  }
+  save(); render();
+}
+function setMonthDate(id,field,val){
+  const c=clients.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.months[curMonth]) c.months[curMonth]={g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''};
+  c.months[curMonth][field]=val;
+  save();
+  const inp=document.querySelector(`[onchange="setMonthDate(${id},'${field}',this.value)"]`);
+  if(inp) inp.className='date-input'+(val?' has-date':'');
+}
+function setMonthBy(id,field,val){
+  const c=clients.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.months[curMonth]) c.months[curMonth]={g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''};
+  c.months[curMonth][field]=val.trim();
+  save();
+  const inp=document.querySelector(`[onchange="setMonthBy(${id},'${field}',this.value)"]`);
+  if(inp) inp.className='by-input'+(val.trim()?' has-by':'');
+}
+function toggleMonthAM(id,field,month){
+  const c=clients.find(x=>x.id===id);
+  if(!c) return;
+  if(!c.months[month]) c.months[month]={g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''};
+  const m=c.months[month];
+  m[field]=m[field]==='Filled'?'Pending':'Filled';
+  if(m[field]==='Filled') m[field+'_date']=todayStr();
+  else { m[field+'_date']=''; m[field+'_by']=''; }
+  save(); renderAllMonths(); updateStats();
+}
+function setField(id,field,val){
+  const c=clients.find(x=>x.id===id);
+  if(c){c[field]=val; save(); updateStats();}
+}
+function deleteClient(id){
+  if(!confirm('Remove this client?')) return;
+  clients=clients.filter(c=>c.id!==id);
+  save();
+  if(curView==='month') render(); else renderAllMonths();
+}
+function setFilter(f,el){
+  filter=f;
+  document.querySelectorAll('.fb').forEach(b=>b.className='fb');
+  const map={all:'fa',filled:'ff',pending:'fp',partial:'fy',g1f:'ff',g3f:'ff',g1p:'fp',g3p:'fp'};
+  el.classList.add(map[f]||'fa');
+  render();
+}
+function sortBy(col){
+  if(sortCol===col) sortDir*=-1; else{sortCol=col;sortDir=1;}
+  if(curView==='month') render(); else renderAllMonths();
+}
+
+// ── ADD CLIENT MODAL ──
+let modalMonthData={};
+function openAddModal(){
+  ['f-name','f-gstin','f-remarks','f-loginid','f-password'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-type').value='';
+  document.getElementById('e-name').style.display='none';
+  modalMonthData=defaultMonthData();
+  populateStaffDropdown('f-staff');
+  buildMonthGrid();
+  document.getElementById('addOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('f-name').focus(),80);
+}
+function buildMonthGrid(){
+  document.getElementById('monthGrid').innerHTML=MONTHS.map((m,i)=>`
+    <div class="mg-cell">
+      <div class="mg-name">${MSHORT[i]} ${m.includes('2026')?'26':'25'}</div>
+      <div class="mg-row">
+        <span class="mg-tag">GSTR-1</span>
+        <div class="mg-toggle">
+          <button class="mg-btn ${modalMonthData[m].g1==='Filled'?'sel-f':'unsel'}" onclick="setMGVal('${m}','g1','Filled')">✓</button>
+          <button class="mg-btn ${modalMonthData[m].g1==='Pending'?'sel-p':'unsel'}" onclick="setMGVal('${m}','g1','Pending')">○</button>
+        </div>
+      </div>
+      <div class="mg-row">
+        <span class="mg-tag">GSTR-3B</span>
+        <div class="mg-toggle">
+          <button class="mg-btn ${modalMonthData[m].g3==='Filled'?'sel-f':'unsel'}" onclick="setMGVal('${m}','g3','Filled')">✓</button>
+          <button class="mg-btn ${modalMonthData[m].g3==='Pending'?'sel-p':'unsel'}" onclick="setMGVal('${m}','g3','Pending')">○</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+function setMGVal(month,field,val){
+  modalMonthData[month][field]=val;
+  buildMonthGrid();
+}
+function setBulkAll(val){
+  MONTHS.forEach(m=>{modalMonthData[m]={g1:val,g3:val};});
+  buildMonthGrid();
+}
+function addClient(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){document.getElementById('e-name').style.display='block';return;}
+  document.getElementById('e-name').style.display='none';
+  clients.push({
+    id:nextId++, sr:nextId-1,
+    name,
+    gstin:document.getElementById('f-gstin').value.trim().toUpperCase(),
+    type:document.getElementById('f-type').value,
+    login_id:document.getElementById('f-loginid').value.trim(),
+    password:document.getElementById('f-password').value,
+    staff:document.getElementById('f-staff').value,
+    months:{...JSON.parse(JSON.stringify(modalMonthData))},
+    remarks:document.getElementById('f-remarks').value.trim()
+  });
+  save();
+  closeModal('addOverlay');
+  if(curView==='month') render(); else renderAllMonths();
+}
+
+// ── STAFF ──
+function updateStaffDl(){
+  const dl=document.getElementById('staff-dl');
+  if(dl) dl.innerHTML=staffList.map(s=>`<option value="${esc(s)}">`).join('');
+}
+function openStaffModal(){
+  renderStaffList();
+  document.getElementById('staffOverlay').classList.add('open');
+  setTimeout(()=>document.getElementById('newStaffName').focus(),80);
+}
+function addStaff(){
+  const n=document.getElementById('newStaffName').value.trim();
+  if(!n||staffList.includes(n)) return;
+  staffList.push(n);
+  document.getElementById('newStaffName').value='';
+  save(); renderStaffList();
+}
+function removeStaff(name){
+  staffList=staffList.filter(s=>s!==name);
+  clients.forEach(c=>{if(c.staff===name)c.staff='';});
+  save(); renderStaffList(); render();
+}
+function renderStaffList(){
+  const el=document.getElementById('staffListBox');
+  el.innerHTML=staffList.length===0
+    ?'<div style="color:var(--muted);font-size:12px;padding:6px 0">No staff added yet.</div>'
+    :staffList.map(s=>`<div class="staff-item"><span>${esc(s)}</span><button onclick="removeStaff('${esc(s).replace(/'/g,"\\'")}')">✕</button></div>`).join('');
+}
+function populateStaffDropdown(id){
+  const sel=document.getElementById(id);
+  sel.innerHTML='<option value="">— Unassigned —</option>'+staffList.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+}
+
+// ── EXPORT CSV ──
+function exportCSV(){
+  let csv=`SR,Client Name,GSTIN,Type,GST Login ID,Password,Staff Allotted`;
+  MONTHS.forEach(m=>csv+=`,GSTR-1 ${m},GSTR-1 Date ${m},GSTR-1 By ${m},GSTR-3B ${m},GSTR-3B Date ${m},GSTR-3B By ${m}`);
+  csv+=`,Remarks\n`;
+  clients.forEach((c,i)=>{
+    csv+=`${i+1},"${c.name}","${c.gstin||''}","${c.type||''}","${c.login_id||''}","${c.password||''}","${c.staff||''}"`;
+    MONTHS.forEach(m=>{
+      const md=c.months[m]||{g1:'Pending',g3:'Pending',g1_date:'',g3_date:'',g1_by:'',g3_by:''};
+      csv+=`,"${md.g1}","${md.g1_date||''}","${md.g1_by||''}","${md.g3}","${md.g3_date||''}","${md.g3_by||''}"`;
+    });
+    csv+=`,"${c.remarks||''}"\n`;
+  });
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`GSTR_Tracker_AllMonths.csv`;
+  a.click();
+}
+
+// ── PASSWORD TOGGLE ──
+function togglePw(id){
+  const inp=document.getElementById('pw-'+id);
+  if(!inp) return;
+  inp.type=inp.type==='password'?'text':'password';
+}
+function toggleModalPw(){
+  const inp=document.getElementById('f-password');
+  inp.type=inp.type==='password'?'text':'password';
+}
+
+// ── MANUAL SAVE ──
+function manualSave(){
+  save();
+  const btn=document.getElementById('saveBtn');
+  btn.textContent='✓ Saved';
+  btn.classList.add('saved');
+  setTimeout(()=>{btn.textContent='💾 Save';btn.classList.remove('saved');},1800);
+}
+
+// ── IMPORT XLS ──
+let importRows=[], importHeaders=[];
+const MAP_IDS=['mp-name','mp-gstin','mp-type','mp-staff','mp-loginid','mp-password'];
+const MAP_LABELS=['Client Name','GSTIN','Type','Staff','Login ID','Password'];
+const MAP_KEYS=['name','gstin','type','staff','login_id','password'];
+const AUTOMAP={
+  'mp-name':['name','client','client name','firm','company','party'],
+  'mp-gstin':['gstin','gst','gst no','gstin no','gstin number'],
+  'mp-type':['type','business type','entity type','firm type'],
+  'mp-staff':['staff','staff allotted','allotted','assigned to','employee'],
+  'mp-loginid':['login','login id','user','user id','username','id'],
+  'mp-password':['password','pass','pwd','gst password']
+};
+
+function openImportModal(){
+  resetImport();
+  document.getElementById('importOverlay').classList.add('open');
+}
+function resetImport(){
+  importRows=[];importHeaders=[];
+  document.getElementById('importMapped').style.display='none';
+  document.getElementById('importNoFile').style.display='block';
+  document.getElementById('xlsFileInput').value='';
+  document.getElementById('dropZone').style.display='block';
+}
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f) processFile(f);
+}
+function handleFileInput(e){
+  const f=e.target.files[0];
+  if(f) processFile(f);
+}
+function processFile(file){
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=new Uint8Array(e.target.result);
+      const wb=XLSX.read(data,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(!json||json.length<2){alert('File is empty or has no data rows.');return;}
+      importHeaders=json[0].map(h=>String(h).trim());
+      importRows=json.slice(1).filter(r=>r.some(c=>String(c).trim()!==''));
+      showImportMapped(file.name);
+    }catch(err){alert('Could not read file: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function showImportMapped(fname){
+  document.getElementById('importNoFile').style.display='none';
+  document.getElementById('dropZone').style.display='none';
+  document.getElementById('importMapped').style.display='block';
+  document.getElementById('importInfo').innerHTML=`<strong>${fname}</strong> — <strong>${importRows.length}</strong> data rows found, <strong>${importHeaders.length}</strong> columns.`;
+  // populate mapping dropdowns
+  MAP_IDS.forEach(id=>{
+    const sel=document.getElementById(id);
+    sel.innerHTML='<option value="">— skip —</option>'+importHeaders.map((h,i)=>`<option value="${i}">${h||'Column '+(i+1)}</option>`).join('');
+    // auto-map
+    const keywords=AUTOMAP[id]||[];
+    const match=importHeaders.findIndex(h=>keywords.includes(h.toLowerCase().trim()));
+    if(match>=0) sel.value=String(match);
+  });
+  renderPreview();
+  MAP_IDS.forEach(id=>document.getElementById(id).addEventListener('change',renderPreview));
+}
+function renderPreview(){
+  const preview=importRows.slice(0,5);
+  const mappedCols=MAP_IDS.map(id=>{const v=document.getElementById(id).value;return v===''?null:parseInt(v);});
+  const thead='<tr>'+MAP_LABELS.map(l=>`<th>${l}</th>`).join('')+'</tr>';
+  const tbody=preview.map(row=>'<tr>'+mappedCols.map(ci=>
+    `<td>${ci!==null?esc(String(row[ci]||'')):'<span style="color:var(--border)">—</span>'}</td>`
+  ).join('')+'</tr>').join('');
+  document.getElementById('importPreview').innerHTML=`<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+}
+function doImport(){
+  const nameCol=document.getElementById('mp-name').value;
+  if(nameCol===''){alert('Please map the Client Name column.');return;}
+  const getCol=(id,row)=>{const v=document.getElementById(id).value;return v===''?'':(String(row[parseInt(v)]||'').trim());};
+  const mode=document.querySelector('input[name="imp-mode"]:checked').value;
+  const newClients=importRows
+    .map(row=>({name:getCol('mp-name',row),gstin:getCol('mp-gstin',row).toUpperCase(),type:getCol('mp-type',row),staff:getCol('mp-staff',row),login_id:getCol('mp-loginid',row),password:getCol('mp-password',row),remarks:'',months:defaultMonthData()}))
+    .filter(c=>c.name!=='');
+  if(newClients.length===0){alert('No valid rows found (Name column is empty).');return;}
+  if(mode==='replace'){
+    if(!confirm(`Replace ALL ${clients.length} existing clients with ${newClients.length} imported clients?`)) return;
+    clients=[];nextId=1;
+  }
+  newClients.forEach(c=>{c.id=nextId++;c.sr=nextId-1;});
+  clients.push(...newClients);
+  save();
+  closeModal('importOverlay');
+  if(curView==='month') render(); else renderAllMonths();
+  const btn=document.getElementById('saveBtn');
+  btn.textContent=`✓ ${newClients.length} Imported`;
+  btn.classList.add('saved');
+  setTimeout(()=>{btn.textContent='💾 Save';btn.classList.remove('saved');},2500);
+}
+function downloadTemplate(){
+  const ws=XLSX.utils.aoa_to_sheet([['Client Name','GSTIN','Business Type','Staff Allotted','GST Login ID','Password'],['Rajesh Traders','24AAAAA0000A1Z5','Proprietorship','Ravi','raj123','pass@123']]);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Clients');
+  XLSX.writeFile(wb,'GSTR_Import_Template.xlsx');
+}
+
+// ── SIDEBAR ──
+let sbOpen = false;
+let sbTab = 'staff';
+
+function toggleSidebar(){
+  sbOpen = !sbOpen;
+  document.getElementById('sidebar').classList.toggle('open', sbOpen);
+  document.getElementById('mainArea').classList.toggle('sb-open', sbOpen);
+  document.getElementById('reportBtn').classList.toggle('active', sbOpen);
+  if(sbOpen) renderSidebar();
+}
+function setSbTab(tab){
+  sbTab = tab;
+  document.getElementById('sbt-staff').classList.toggle('active', tab==='staff');
+  document.getElementById('sbt-month').classList.toggle('active', tab==='month');
+  renderSidebar();
+}
+function renderSidebar(){
+  if(!sbOpen) return;
+  if(sbTab==='staff') renderStaffReport();
+  else renderMonthReport();
+}
+
+function renderStaffReport(){
+  const el = document.getElementById('sbBody');
+  if(clients.length===0){
+    el.innerHTML=`<div class="sb-empty"><div class="ico">👤</div>No clients yet.</div>`;
+    return;
+  }
+  // build groups: each staff + unassigned
+  const groups = {};
+  const allStaff = [...staffList];
+  if(clients.some(c=>!c.staff)) allStaff.push('__unassigned__');
+
+  allStaff.forEach(s => {
+    const key = s === '__unassigned__' ? '' : s;
+    const grp = clients.filter(c => (c.staff||'') === key);
+    if(!grp.length) return;
+    const md = m => c => (c.months[m]||{});
+    const g1f = grp.filter(c=>(c.months[curMonth]||{}).g1==='Filled').length;
+    const g3f = grp.filter(c=>(c.months[curMonth]||{}).g3==='Filled').length;
+    const tot = grp.length;
+    groups[s] = {tot, g1f, g1p:tot-g1f, g3f, g3p:tot-g3f, label: s==='__unassigned__'?'Unassigned':s};
+  });
+
+  const month = curMonth;
+  let html = `<div class="sb-section-label">${month} — Staff Performance</div>`;
+
+  Object.values(groups).forEach(g => {
+    const g1pct = g.tot ? Math.round(g.g1f/g.tot*100) : 0;
+    const g3pct = g.tot ? Math.round(g.g3f/g.tot*100) : 0;
+    html += `
+    <div class="sb-staff-card">
+      <div class="sb-staff-name">
+        <span>${esc(g.label)}</span>
+        <span class="total">${g.tot} clients</span>
+      </div>
+      <div class="sb-bar-row">
+        <div class="sb-bar-label">
+          <span>GSTR-1</span>
+          <span class="nums"><span class="f">✓${g.g1f}</span> <span class="p">○${g.g1p}</span></span>
+        </div>
+        <div class="sb-bar-track">
+          <div class="sb-bar-fill gf" style="width:${g1pct}%"></div>
+        </div>
+      </div>
+      <div class="sb-bar-row">
+        <div class="sb-bar-label">
+          <span>GSTR-3B</span>
+          <span class="nums"><span class="f">✓${g.g3f}</span> <span class="p">○${g.g3p}</span></span>
+        </div>
+        <div class="sb-bar-track">
+          <div class="sb-bar-fill gf" style="width:${g3pct}%"></div>
+        </div>
+      </div>
+    </div>`;
+  });
+
+  if(!Object.keys(groups).length){
+    html += `<div class="sb-empty"><div class="ico">👤</div>No staff assigned yet.</div>`;
+  }
+  el.innerHTML = html;
+}
+
+function renderMonthReport(){
+  const el = document.getElementById('sbBody');
+  if(clients.length===0){
+    el.innerHTML=`<div class="sb-empty"><div class="ico">📅</div>No clients yet.</div>`;
+    return;
+  }
+  const n = clients.length;
+  let html = `<div class="sb-section-label">All 12 Months — Overview</div>`;
+  MONTHS.forEach((m,i) => {
+    const g1f = clients.filter(c=>(c.months[m]||{}).g1==='Filled').length;
+    const g3f = clients.filter(c=>(c.months[m]||{}).g3==='Filled').length;
+    const g1p = n - g1f, g3p = n - g3f;
+    const g1pct = n ? Math.round(g1f/n*100) : 0;
+    const g3pct = n ? Math.round(g3f/n*100) : 0;
+    const isCur = m === curMonth;
+    html += `
+    <div class="sb-month-row${isCur?' cur':''}" onclick="selectMonth('${m}')">
+      <div class="sb-month-name">${MSHORT[i]} '${m.slice(-2)}</div>
+      <div class="sb-m-col">
+        <div class="sb-m-tag">GSTR-1</div>
+        <div class="sb-m-nums">
+          <span class="sb-m-num f">✓${g1f}</span>
+          <span class="sb-m-sep">/</span>
+          <span class="sb-m-num p">○${g1p}</span>
+        </div>
+        <div class="sb-m-bar"><div class="sb-m-bar-fill" style="width:${g1pct}%"></div></div>
+      </div>
+      <div class="sb-m-col">
+        <div class="sb-m-tag">GSTR-3B</div>
+        <div class="sb-m-nums">
+          <span class="sb-m-num f">✓${g3f}</span>
+          <span class="sb-m-sep">/</span>
+          <span class="sb-m-num p">○${g3p}</span>
+        </div>
+        <div class="sb-m-bar"><div class="sb-m-bar-fill" style="width:${g3pct}%"></div></div>
+      </div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+// ── MODAL UTILS ──
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function overlayClick(e,id){if(e.target.id===id)closeModal(id);}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeModal('addOverlay');closeModal('staffOverlay');closeModal('importOverlay');}});
+function esc(str){return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ── INIT ──
+load();
+buildTabs();
+render();
+</script>
+</body>
+</html>
